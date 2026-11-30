@@ -97,6 +97,9 @@ try {
     socket.on("room-reaction", (roomID: unknown, emoji: unknown) => {
       if (
         typeof roomID !== "string" ||
+        // only collaboration rooms: not the socket's own room or follow rooms
+        roomID === socket.id ||
+        roomID.startsWith("follow@") ||
         !socket.rooms.has(roomID) ||
         !isAllowedReaction(emoji) ||
         !allowReaction(socket.id)
