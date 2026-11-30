@@ -3,6 +3,13 @@ import express from "express";
 import http from "http";
 import { Server as SocketIO } from "socket.io";
 
+import {
+  allowReaction,
+  forgetSocket,
+  isAllowedReaction,
+  RoomReaction,
+} from "./reactions";
+
 type UserToFollow = {
   socketId: string;
   username: string;
@@ -87,6 +94,20 @@ try {
       },
     );
 
+    socket.on("room-reaction", (roomID: unknown, emoji: unknown) => {
+      if (
+        typeof roomID !== "string" ||
+        !socket.rooms.has(roomID) ||
+        !isAllowedReaction(emoji) ||
+        !allowReaction(socket.id)
+      ) {
+        return;
+      }
+      socketDebug(`${socket.id} reacted in ${roomID}`);
+      const reaction: RoomReaction = { socketId: socket.id, emoji };
+      socket.broadcast.to(roomID).emit("room-reaction", reaction);
+    });
+
     socket.on("user-follow", async (payload: OnUserFollowedPayload) => {
       const roomID = `follow@${payload.userToFollow.socketId}`;
 
@@ -122,6 +143,7 @@ try {
 
     socket.on("disconnecting", async () => {
       socketDebug(`${socket.id} has disconnected`);
+      forgetSocket(socket.id);
       for (const roomID of Array.from(socket.rooms)) {
         const otherClients = (await io.in(roomID).fetchSockets()).filter(
           (_socket) => _socket.id !== socket.id,
